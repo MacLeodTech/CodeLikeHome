@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* The forwarder image upgrades its Alpine packages at build time, fixing the high-severity findings that stopped the release.
 * `host/install.sh --network NAME` records the forwarder's Docker network and `verify.sh` uses it, so the hourly check no
   longer fails on hosts where the network is not `vscode_net`.
 * Re-running `host/install.sh` without `--profile` now keeps the recorded profile, groups, umask and sudo cache instead of
