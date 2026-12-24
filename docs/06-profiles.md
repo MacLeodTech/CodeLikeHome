@@ -28,6 +28,10 @@ The choice is written to `/etc/codelikehome/profile`, and `verify.sh` (and the h
 **that** profile: groups it should and should not have, its umask, the sudo cache. It reports `info` when the editor is
 root-equivalent by choice and `FAIL` only on drift from what you asked for.
 
+Re-running `install.sh` without `--profile` keeps the recorded profile, groups, umask and sudo cache. `--env`, `--vars` and
+`--workspace` are not kept this way, so pass those again. If your forwarder network is not `vscode_net`, pass `--network NAME` once: it is recorded and kept, and the hourly check uses
+it. To go back to the strictest setting, pass `--profile strict`.
+
 ## What each loosening gives up
 
 **Groups.** `docker` is root: `docker run -v /:/host` is a password-free root shell. With it, the sudo password and its cache
