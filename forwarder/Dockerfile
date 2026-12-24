@@ -1,6 +1,6 @@
-# stdlib-only Python on Alpine, nothing installed. Dependabot bumps the digest.
+# stdlib-only Python on Alpine, nothing added. Dependabot bumps the digest; `apk upgrade` picks up fixes the base lags behind on.
 FROM python:3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
-RUN pip uninstall -y pip setuptools wheel
+RUN apk upgrade --no-cache && pip uninstall -y pip setuptools wheel
 COPY forward.py /srv/forward.py
 LABEL org.opencontainers.image.title="codelikehome-forwarder" \
       org.opencontainers.image.description="Relays a TCP port to a Unix socket so a bastion on a private network can reach an editor that has no TCP listener" \
