@@ -3,7 +3,7 @@
 # Run as root (the hourly timer does) or as the editor user (some checks then say "skipped").
 #   verify.sh [--user NAME] [--container vscode] [--bastion warpgate] [--network vscode_net] [--notify-on-failure]
 # --notify-on-failure runs the command in /etc/codelikehome/notify (if present) with a one-line message when a check fails.
-user=${SUDO_USER:-$(id -un)}; f=vscode; w=warpgate; n=vscode_net; notify=0
+user=${SUDO_USER:-$(id -un)}; f=vscode; w=warpgate; n=""; notify=0
 while [ $# -gt 0 ]; do case $1 in
   --user) user=$2; shift 2;; --container) f=$2; shift 2;; --bastion) w=$2; shift 2;; --network) n=$2; shift 2;;
   --notify-on-failure) notify=1; shift;; *) echo "unknown option $1" >&2; exit 2;; esac; done
@@ -11,11 +11,13 @@ ok() { printf 'ok    %s\n' "$1"; }; bad() { printf 'FAIL  %s\n' "$1"; fails="$fa
 rc=0; fails=""
 # What the installer was asked for (host/install.sh --profile). Without the file, check against the strictest settings.
 profile=strict; pgroups=none; pumask=0077; psudo=5; gate=0; gusers=""
-if [ -r /etc/codelikehome/profile ]; then
-  for k in profile groups umask sudo_timeout gate users; do v=$(sed -n "s/^$k=//p" /etc/codelikehome/profile | head -n1); [ -n "$v" ] || continue
-    case $k in profile) profile=$v;; groups) pgroups=$v;; umask) pumask=$v;; sudo_timeout) psudo=$v;; gate) gate=$v;; users) gusers=$v;; esac; done
+saved=${CLH_ETC:-/etc/codelikehome}/profile
+if [ -r "$saved" ]; then
+  for k in profile groups umask sudo_timeout gate users network; do v=$(sed -n "s/^$k=//p" "$saved" | head -n1); [ -n "$v" ] || continue
+    case $k in profile) profile=$v;; groups) pgroups=$v;; umask) pumask=$v;; sudo_timeout) psudo=$v;; gate) gate=$v;; users) gusers=$v;; network) n=${n:-$v};; esac; done
 fi
-echo "info  profile: $profile (groups=$pgroups umask=$pumask sudo cache=${psudo}m)"
+n=${n:-vscode_net}   # --network, else what the installer recorded, else the compose default
+echo "info  profile: $profile (groups=$pgroups umask=$pumask sudo cache=${psudo}m network=$n)"
 home=$(getent passwd "$user" | cut -d: -f6)
 sock="$home/.local/run/code-server/code-server.sock"
 [ "$(stat -c %a "$sock" 2>/dev/null)" = 600 ] && ok "socket is mode 600" || bad "socket missing or not mode 600"

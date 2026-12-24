@@ -1,6 +1,7 @@
 """Option handling of host/install.sh, exercised through --dry-run (needs no root and changes nothing)."""
 
 import getpass
+import os
 import pathlib
 import subprocess
 
@@ -13,6 +14,7 @@ def dry(*args):
         capture_output=True,
         check=False,
         text=True,
+        env={**os.environ, "CLH_ETC": "/nonexistent"},  # never read this machine's own install
     )
 
 
@@ -59,3 +61,56 @@ def test_gate_users_are_validated():
     assert dry("--gate", "--users", "bad name").returncode == 2
     assert dry("--gate", "--users", "no-such-user-xyz").returncode == 1
     assert dry("--gate", "--users", "root").returncode == 2
+
+
+def saved(tmp_path, text, *args):
+    (tmp_path / "profile").write_text(text)
+    return subprocess.run(
+        ["sh", str(SCRIPT), "--user", getpass.getuser(), "--dry-run", *args],
+        capture_output=True,
+        check=False,
+        text=True,
+        env={**os.environ, "CLH_ETC": str(tmp_path)},
+    )
+
+
+WORKSTATION = "profile=workstation\ngroups=login\numask=0022\nsudo_timeout=60\n"
+
+
+def test_rerun_keeps_the_saved_profile(tmp_path):
+    r = saved(tmp_path, WORKSTATION)
+    assert r.returncode == 0
+    assert "profile workstation, groups login, umask 0022, sudo cache 60 min" in r.stdout
+
+
+def test_explicit_profile_replaces_the_saved_one(tmp_path):
+    r = saved(tmp_path, WORKSTATION, "--profile", "strict")
+    assert "profile strict, groups none, umask 0077, sudo cache 5 min" in r.stdout
+
+
+def test_explicit_option_beats_the_saved_value(tmp_path):
+    r = saved(tmp_path, WORKSTATION, "--umask", "0027")
+    assert "profile workstation, groups login, umask 0027, sudo cache 60 min" in r.stdout
+
+
+def test_network_is_recorded_and_kept_on_rerun(tmp_path):
+    assert "network my_net" in dry("--network", "my_net").stdout
+    r = saved(tmp_path, WORKSTATION + "network=my_net\n", "--profile", "strict")
+    assert "network my_net" in r.stdout
+    assert dry("--network", "bad name").returncode == 2
+
+
+def verify(tmp_path, *args):
+    (tmp_path / "profile").write_text(WORKSTATION + "network=my_net\n")
+    return subprocess.run(
+        ["sh", str(SCRIPT.parent / "verify.sh"), "--user", getpass.getuser(), *args],
+        capture_output=True,
+        check=False,
+        text=True,
+        env={**os.environ, "CLH_ETC": str(tmp_path)},
+    )
+
+
+def test_verify_uses_the_recorded_network(tmp_path):
+    assert "network=my_net" in verify(tmp_path).stdout
+    assert "network=other_net" in verify(tmp_path, "--network", "other_net").stdout
